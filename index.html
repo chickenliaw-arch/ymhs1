@@ -1,0 +1,1992 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1e291e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>中華民國國軍陸軍武器 3D 戰術教室 | ROC Army Tactical Classroom</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tone.js 音效合成 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- FontAwesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Noto Sans TC & Orbitron (軍事儀表字體) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0d130d;
+            font-family: 'Noto Sans TC', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .font-hud {
+            font-family: 'Orbitron', 'Noto Sans TC', monospace;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        /* 軍事HUD邊框與玻璃擬態 */
+        .tactical-panel {
+            background: rgba(18, 26, 18, 0.85);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(132, 169, 108, 0.4);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6), inset 0 0 15px rgba(74, 107, 56, 0.2);
+        }
+        .tactical-btn {
+            background: linear-gradient(180deg, rgba(46, 64, 42, 0.9) 0%, rgba(28, 40, 26, 0.95) 100%);
+            border: 1px solid rgba(148, 185, 120, 0.45);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .tactical-btn:hover {
+            background: linear-gradient(180deg, rgba(68, 94, 62, 0.95) 0%, rgba(42, 60, 38, 0.98) 100%);
+            border-color: #a3e635;
+            box-shadow: 0 0 12px rgba(163, 230, 53, 0.35);
+            transform: translateY(-1px);
+        }
+        .tactical-btn:active {
+            transform: translateY(1px);
+        }
+        .tactical-btn.active {
+            background: linear-gradient(180deg, #4d7c0f 0%, #365314 100%);
+            border-color: #bef264;
+            box-shadow: 0 0 15px rgba(190, 242, 100, 0.5);
+            color: #ffffff;
+        }
+        /* 掃描線特效 */
+        .scanline {
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.18) 50%, rgba(0,0,0,0.18));
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 15, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4d6b43;
+            border-radius: 4px;
+        }
+        /* 教官語音氣泡浮動 */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 10px rgba(163, 230, 53, 0.3); }
+            50% { box-shadow: 0 0 22px rgba(163, 230, 53, 0.7); }
+        }
+        .instructor-badge {
+            animation: pulseGlow 2.5s infinite;
+        }
+    </style>
+</head>
+<body class="text-stone-100">
+
+    <!-- 3D 渲染畫布 -->
+    <div id="canvas-container"></div>
+
+    <!-- 頂部狀態列 (HUD Header) -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none flex flex-wrap items-center justify-between gap-2">
+        <!-- 標題與國徽識別 -->
+        <div class="tactical-panel rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 pointer-events-auto flex items-center gap-3">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gradient-to-br from-emerald-800 to-stone-900 border border-lime-400/50 flex items-center justify-center shadow-inner shrink-0">
+                <!-- 青天白日幾何圖騰 SVG -->
+                <svg viewBox="0 0 100 100" class="w-7 h-7">
+                    <circle cx="50" cy="50" r="46" fill="#002b7f" stroke="#ffffff" stroke-width="3"/>
+                    <polygon points="50,6 56,30 78,15 65,37 92,37 68,50 92,63 65,63 78,85 56,70 50,94 44,70 22,85 35,63 8,63 32,50 8,37 35,37 22,15 44,30" fill="#ffffff"/>
+                    <circle cx="50" cy="50" r="21" fill="#002b7f"/>
+                    <circle cx="50" cy="50" r="17" fill="#ffffff"/>
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="text-[10px] sm:text-xs font-hud tracking-widest text-lime-400 font-bold uppercase">R.O.C. ARMY TACTICAL LAB</span>
+                    <span class="hidden sm:inline-block px-1.5 py-0.5 text-[10px] bg-lime-900/80 text-lime-300 border border-lime-500/40 rounded">3D 互動教具系統</span>
+                </div>
+                <h1 class="text-sm sm:text-lg font-black tracking-wide text-white leading-tight">中華民國國軍陸軍武器戰術教室</h1>
+            </div>
+        </div>
+
+        <!-- 右上系統控制群組 (音效、自動運轉、規格百科、PWA狀態) -->
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto ml-auto sm:ml-0">
+            <button id="btn-sound" onclick="toggleAudio()" class="tactical-btn rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-300" title="開啟或靜音合成音效">
+                <i id="icon-sound" class="fa-solid fa-volume-xmark text-base"></i>
+                <span id="text-sound" class="hidden md:inline">音效：靜音</span>
+            </button>
+
+            <button id="btn-animate" onclick="toggleAnimation()" class="tactical-btn active rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center gap-2 text-xs sm:text-sm font-bold text-lime-300" title="啟動或暫停教具運轉">
+                <i id="icon-animate" class="fa-solid fa-gear fa-spin text-base"></i>
+                <span id="text-animate" class="hidden md:inline">運轉中</span>
+            </button>
+
+            <button onclick="openEncyclopedia()" class="tactical-btn rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center gap-2 text-xs sm:text-sm font-bold text-sky-300" title="開啟武器規格百科">
+                <i class="fa-solid fa-book-journal-whills text-base"></i>
+                <span class="hidden md:inline">武器百科</span>
+            </button>
+
+            <button id="btn-pwa-install" onclick="triggerPWAInstall()" class="hidden tactical-btn rounded-xl px-3 py-2 flex items-center gap-1.5 text-xs font-bold text-emerald-300" title="安裝為離線應用程式">
+                <i class="fa-solid fa-download"></i>
+                <span class="hidden lg:inline">安裝 APP</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 教官互動語音/任務提示面板 (左上/中上浮動) -->
+    <div id="instructor-box" class="fixed top-20 left-2 sm:left-3 z-20 max-w-[92vw] sm:max-w-sm pointer-events-auto transition-all duration-300">
+        <div class="tactical-panel rounded-2xl p-3 sm:p-4 border-l-4 border-l-lime-400">
+            <div class="flex items-start gap-3">
+                <div onclick="cycleInstructorSpeech()" class="cursor-pointer instructor-badge w-11 h-11 rounded-xl bg-gradient-to-b from-lime-700 to-emerald-950 border border-lime-400 flex flex-col items-center justify-center shrink-0">
+                    <i class="fa-solid fa-person-military-pointing text-lime-300 text-lg"></i>
+                    <span class="text-[9px] font-bold text-lime-200 mt-0.5">點擊講解</span>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-xs font-bold text-lime-400 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-lime-400 animate-ping"></span>
+                            陳上尉教官・戰術導覽
+                        </span>
+                        <button onclick="cycleInstructorSpeech()" class="text-[11px] text-stone-300 hover:text-lime-300 underline">下一則講解 &raquo;</button>
+                    </div>
+                    <p id="instructor-text" class="text-xs sm:text-sm text-stone-100 leading-relaxed">
+                        各位學員好！歡迎來到陸軍武器戰術教室。您可以拖曳旋轉視角、滾輪或雙指縮放，直接點擊各展示台武器或教官進行互動操作！
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 武器即時互動操作卡片 (選中特定武器時顯示) -->
+    <div id="weapon-action-card" class="hidden fixed bottom-24 sm:bottom-24 right-2 sm:right-4 z-20 w-[92vw] sm:w-80 tactical-panel rounded-2xl p-3.5 sm:p-4 pointer-events-auto transition-all duration-300">
+        <div class="flex items-center justify-between border-b border-stone-700/80 pb-2 mb-2.5">
+            <div>
+                <span id="w-card-tag" class="text-[10px] font-hud uppercase tracking-wider px-2 py-0.5 rounded bg-lime-900/70 text-lime-300 border border-lime-500/30">ARMORED VEHICLE</span>
+                <h2 id="w-card-title" class="text-base sm:text-lg font-black text-white mt-1">CM-11 勇虎式主力戰車</h2>
+            </div>
+            <button onclick="focusCamera('overview')" class="w-7 h-7 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 flex items-center justify-center" title="關閉並回到全景">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <p id="w-card-desc" class="text-xs text-stone-300 leading-relaxed mb-3">
+            具備 M48H 混合構型與先進射控系統，配備 105mm M68A1 線膛砲，具備行進間射擊能力。
+        </p>
+        <div id="w-card-buttons" class="grid grid-cols-2 gap-2">
+            <!-- 由 JS 動態填入專屬互動按鈕 -->
+        </div>
+    </div>
+
+    <!-- 底部鏡頭導覽與控制列 (RWD 響應式抽屜/工具列) -->
+    <nav class="fixed bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 w-[96vw] max-w-4xl pointer-events-auto">
+        <div class="tactical-panel rounded-2xl p-2 sm:p-2.5">
+            <!-- 手機版折疊切換列 -->
+            <div class="flex sm:hidden items-center justify-between px-2 pb-1.5 mb-1.5 border-b border-stone-700/60">
+                <span class="text-[11px] font-bold text-lime-400"><i class="fa-solid fa-crosshairs mr-1"></i>戰術鏡頭與教具切換</span>
+                <span class="text-[10px] text-stone-400">單指旋轉 / 雙指縮放</span>
+            </div>
+
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2">
+                <button id="cam-overview" onclick="focusCamera('overview')" class="tactical-btn active rounded-xl py-2 px-2 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-xs font-bold">
+                    <i class="fa-solid fa-expand text-lime-300"></i>
+                    <span>回到全景</span>
+                </button>
+
+                <button id="cam-instructor" onclick="focusCamera('instructor')" class="tactical-btn rounded-xl py-2 px-2 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-xs font-bold">
+                    <i class="fa-solid fa-user-tie text-amber-300"></i>
+                    <span>教官特寫</span>
+                </button>
+
+                <button id="cam-cm11" onclick="focusCamera('cm11')" class="tactical-btn rounded-xl py-2 px-2 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-xs font-bold">
+                    <i class="fa-solid fa-shield-halved text-emerald-300"></i>
+                    <span>CM-11 戰車</span>
+                </button>
+
+                <button id="cam-t91" onclick="focusCamera('t91')" class="tactical-btn rounded-xl py-2 px-2 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-xs font-bold">
+                    <i class="fa-solid fa-gun text-sky-300"></i>
+                    <span>T91 步槍</span>
+                </button>
+
+                <button id="cam-rt2000" onclick="focusCamera('rt2000')" class="tactical-btn rounded-xl py-2 px-2 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-xs font-bold">
+                    <i class="fa-solid fa-rocket text-rose-400"></i>
+                    <span>雷霆 2000</span>
+                </button>
+
+                <button id="cam-kestrel" onclick="focusCamera('kestrel')" class="tactical-btn rounded-xl py-2 px-2 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-xs font-bold">
+                    <i class="fa-solid fa-bullseye text-orange-300"></i>
+                    <span>紅隼火箭</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 武器規格百科彈窗 Modal -->
+    <div id="encyclopedia-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="tactical-panel rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden border border-lime-400/50">
+            <div class="p-4 sm:p-5 border-b border-stone-700 flex items-center justify-between bg-stone-900/70">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-database text-lime-400 text-xl"></i>
+                    <div>
+                        <h2 class="text-base sm:text-xl font-black text-white">中華民國陸軍現役武器系統規格百科</h2>
+                        <p class="text-xs text-stone-400">R.O.C. Army Equipment Technical Specifications</p>
+                    </div>
+                </div>
+                <button onclick="closeEncyclopedia()" class="w-9 h-9 rounded-xl bg-stone-800 hover:bg-red-900/80 text-stone-200 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-4 sm:p-6 overflow-y-auto space-y-4 text-sm">
+                <!-- 1. CM-11 -->
+                <div class="bg-stone-900/70 border border-stone-700/80 rounded-xl p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h3 class="text-base font-bold text-lime-400">1. CM-11 勇虎式主力戰車 (Brave Tiger MBT)</h3>
+                        <span class="text-xs px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-600/40">裝甲兵主力</span>
+                    </div>
+                    <p class="text-stone-300 text-xs leading-relaxed mb-3">由中華民國陸軍戰甲車發展中心與美國通用動力合作研發，結合 M60A3 車體與 M48A5 砲塔，並整合 M1 戰車等級的數位化彈道計算機與熱影像儀。</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">主砲口徑</span><span class="font-bold text-white">105mm M68A1 線膛砲</span></div>
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">戰鬥全重</span><span class="font-bold text-white">50 公噸</span></div>
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">最高時速</span><span class="font-bold text-white">48 km/h</span></div>
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">乘員編制</span><span class="font-bold text-white">4 名 (車長/砲手/裝填/駕駛)</span></div>
+                    </div>
+                </div>
+
+                <!-- 2. T91 -->
+                <div class="bg-stone-900/70 border border-stone-700/80 rounded-xl p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h3 class="text-base font-bold text-sky-400">2. T91 5.56公釐戰鬥步槍 (T91 Combat Rifle)</h3>
+                        <span class="text-xs px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-600/40">單兵制式步槍</span>
+                    </div>
+                    <p class="text-stone-300 text-xs leading-relaxed mb-3">軍備局第205廠研發製造，採用短衝程活塞傳動系統，具備三段式伸縮槍托與戰術軌道(Picatinny Rail)，大幅提升城鎮戰與夜戰適應性。</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">口徑彈藥</span><span class="font-bold text-white">5.56×45mm NATO</span></div>
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">空槍重量</span><span class="font-bold text-white">3.17 公斤</span></div>
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">有效射程</span><span class="font-bold text-white">400 ~ 600 公尺</span></div>
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">射擊模式</span><span class="font-bold text-white">單發 / 三點放 / 全自動</span></div>
+                    </div>
+                </div>
+
+                <!-- 3. 雷霆 2000 -->
+                <div class="bg-stone-900/70 border border-stone-700/80 rounded-xl p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h3 class="text-base font-bold text-rose-400">3. 雷霆 2000 多管火箭系統 (Thunderbolt-2000 MLRS)</h3>
+                        <span class="text-xs px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-600/40">砲兵遠程火力</span>
+                    </div>
+                    <p class="text-stone-300 text-xs leading-relaxed mb-3">國家中山科學研究院自主研發，採用模組化彈箱設計，可快速裝填 MK15、MK30 與 MK45 三種不同口徑火箭彈，執行反登陸灘岸壓制任務。</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">最大射程</span><span class="font-bold text-white">15 ~ 45 公里</span></div>
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">模組彈箱</span><span class="font-bold text-white">MK15 / MK30 / MK45</span></div>
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">射控系統</span><span class="font-bold text-white">全自動 GPS/慣性定位</span></div>
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">齊射時間</span><span class="font-bold text-white">1 分鐘內完成全彈發射</span></div>
+                    </div>
+                </div>
+
+                <!-- 4. 紅隼 -->
+                <div class="bg-stone-900/70 border border-stone-700/80 rounded-xl p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h3 class="text-base font-bold text-amber-400">4. 紅隼反裝甲火箭彈 (Kestrel Anti-Armor Rocket)</h3>
+                        <span class="text-xs px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-600/40">單兵反裝甲武器</span>
+                    </div>
+                    <p class="text-stone-300 text-xs leading-relaxed mb-3">中科院研製之拋棄式單兵肩射反裝甲武器，纖維強化塑膠發射筒輕量化設計，具備高爆穿甲彈(HEAT)與攻堅彈(HESH)構型。</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">全系統重</span><span class="font-bold text-white">約 5.1 公斤</span></div>
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">有效射程</span><span class="font-bold text-white">400 公尺以上</span></div>
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">穿甲能力</span><span class="font-bold text-white">均質裝甲 400mm+</span></div>
+                        <div class="bg-black/40 p-2 rounded"><span class="text-stone-400 block">瞄準系統</span><span class="font-bold text-white">光學瞄準具 + 夜視鏡座</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-3 sm:p-4 border-t border-stone-700 bg-stone-900/80 flex items-center justify-between text-xs text-stone-400">
+                <span>提示：點擊 3D 場景中的武器模型可直接進行互動測試</span>
+                <button onclick="closeEncyclopedia()" class="tactical-btn px-4 py-2 rounded-xl text-white font-bold">關閉百科</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 視覺掃描線覆蓋層 -->
+    <div class="fixed inset-0 scanline z-10 opacity-35"></div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. PWA 動態 Manifest 與離線支援註冊 (單頁完整運作)
+         * ============================================================================
+         */
+        let deferredPrompt = null;
+        (function setupPWA() {
+            const manifest = {
+                name: "中華民國國軍陸軍武器 3D 戰術教室",
+                short_name: "陸軍3D戰術教室",
+                description: "Three.js 與 Tone.js 打造之中華民國國軍陸軍武器 3D 互動教學系統",
+                start_url: "./index.html",
+                display: "standalone",
+                background_color: "#0d130d",
+                theme_color: "#1e291e",
+                orientation: "any",
+                icons: [
+                    {
+                        src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231e291e'/><circle cx='50' cy='50' r='38' fill='%23002b7f' stroke='white' stroke-width='3'/><circle cx='50' cy='50' r='16' fill='white'/></svg>",
+                        sizes: "192x192",
+                        type: "image/svg+xml"
+                    }
+                ]
+            };
+            const stringManifest = JSON.stringify(manifest);
+            const blob = new Blob([stringManifest], { type: 'application/json' });
+            const manifestURL = URL.createObjectURL(blob);
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = manifestURL;
+            document.head.appendChild(link);
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                const installBtn = document.getElementById('btn-pwa-install');
+                if (installBtn) installBtn.classList.remove('hidden');
+            });
+        })();
+
+        function triggerPWAInstall() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then(() => {
+                    deferredPrompt = null;
+                    document.getElementById('btn-pwa-install').classList.add('hidden');
+                });
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 2. Tone.js 軍事物理與電子合成音效系統
+         * ============================================================================
+         */
+        let audioEnabled = false;
+        let synthClick, synthRadar, synthCannon, synthRifle, synthHydraulic, noiseExplosion;
+
+        async function initToneAudio() {
+            if (synthClick) return;
+            await Tone.start();
+
+            // 1. 電子儀表與 UI 點擊音
+            synthClick = new Tone.Synth({
+                oscillator: { type: "triangle" },
+                envelope: { attack: 0.005, decay: 0.08, sustain: 0.0, release: 0.08 }
+            }).toDestination();
+            synthClick.volume.value = -10;
+
+            // 2. 雷達與警示蜂鳴音
+            synthRadar = new Tone.Oscillator({ frequency: 880, type: "sine" }).toDestination();
+            synthRadar.volume.value = -22;
+
+            // 3. 戰車 105mm 主砲低頻重擊音
+            synthCannon = new Tone.MembraneSynth({
+                pitchDecay: 0.08,
+                octaves: 6,
+                oscillator: { type: "sine" },
+                envelope: { attack: 0.002, decay: 0.65, sustain: 0.01, release: 0.8 }
+            }).toDestination();
+            synthCannon.volume.value = -2;
+
+            // 爆破白噪音
+            noiseExplosion = new Tone.NoiseSynth({
+                noise: { type: "brown" },
+                envelope: { attack: 0.005, decay: 0.55, sustain: 0, release: 0.4 }
+            }).toDestination();
+            noiseExplosion.volume.value = -4;
+
+            // 4. T91 步槍清脆金屬上膛與擊發音
+            synthRifle = new Tone.MetalSynth({
+                frequency: 320,
+                envelope: { attack: 0.001, decay: 0.12, release: 0.08 },
+                harmonicity: 5.1,
+                modulationIndex: 28,
+                resonance: 3500,
+                octaves: 1.5
+            }).toDestination();
+            synthRifle.volume.value = -8;
+
+            // 5. 砲塔液壓/火箭發射架馬達聲
+            synthHydraulic = new Tone.AMSynth({
+                harmonicity: 2.5,
+                oscillator: { type: "sawtooth" },
+                envelope: { attack: 0.05, decay: 0.3, sustain: 0.2, release: 0.3 }
+            }).toDestination();
+            synthHydraulic.volume.value = -16;
+        }
+
+        async function toggleAudio() {
+            const btn = document.getElementById('btn-sound');
+            const icon = document.getElementById('icon-sound');
+            const text = document.getElementById('text-sound');
+
+            if (!audioEnabled) {
+                await initToneAudio();
+                audioEnabled = true;
+                btn.classList.add('active');
+                icon.className = 'fa-solid fa-volume-high text-base text-lime-300';
+                text.textContent = '音效：開啟';
+                playSound('ui');
+            } else {
+                audioEnabled = false;
+                btn.classList.remove('active');
+                icon.className = 'fa-solid fa-volume-xmark text-base text-amber-300';
+                text.textContent = '音效：靜音';
+            }
+        }
+
+        function playSound(type) {
+            if (!audioEnabled || !synthClick) return;
+            const now = Tone.now();
+            try {
+                if (type === 'ui') {
+                    synthClick.triggerAttackRelease("C6", "32n", now);
+                } else if (type === 'instructor') {
+                    synthClick.triggerAttackRelease("E5", "16n", now);
+                    synthClick.triggerAttackRelease("A5", "16n", now + 0.08);
+                } else if (type === 'cannon') {
+                    synthCannon.triggerAttackRelease("C1", "4n", now);
+                    noiseExplosion.triggerAttackRelease("4n", now);
+                } else if (type === 'rifle') {
+                    synthRifle.triggerAttackRelease("16n", now);
+                    noiseExplosion.triggerAttackRelease("32n", now);
+                } else if (type === 'bolt') {
+                    synthRifle.triggerAttackRelease("32n", now);
+                    synthRifle.triggerAttackRelease("32n", now + 0.14);
+                } else if (type === 'hydraulic') {
+                    synthHydraulic.triggerAttackRelease("G2", "8n", now);
+                } else if (type === 'rocket') {
+                    synthHydraulic.triggerAttackRelease("A2", "4n", now);
+                    noiseExplosion.triggerAttackRelease("2n", now + 0.1);
+                }
+            } catch (e) {
+                // 忽略連續觸發時間重疊微誤差
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 3. 動態 Canvas 材質生成器 (黑板、電子戰術螢幕、儀表板、國旗、標語)
+         * ============================================================================
+         */
+        let tacticalScreenCanvas, tacticalScreenCtx, tacticalScreenTexture;
+        let radarGaugeCanvas, radarGaugeCtx, radarGaugeTexture;
+        let radarSweepAngle = 0;
+
+        function createFlagTexture() {
+            const c = document.createElement('canvas');
+            c.width = 600; c.height = 400;
+            const ctx = c.getContext('2d');
+            // 滿地紅
+            ctx.fillStyle = '#fe0000';
+            ctx.fillRect(0, 0, 600, 400);
+            // 青天
+            ctx.fillStyle = '#000095';
+            ctx.fillRect(0, 0, 300, 200);
+            // 白日十二道光芒
+            const cx = 150, cy = 100;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            for (let i = 0; i < 24; i++) {
+                const r = (i % 2 === 0) ? 75 : 38;
+                const angle = (i * Math.PI) / 12 - Math.PI / 2;
+                const x = cx + Math.cos(angle) * r;
+                const y = cy + Math.sin(angle) * r;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+            ctx.fill();
+            // 青圈
+            ctx.fillStyle = '#000095';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+            ctx.fill();
+            // 白日中心
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 35, 0, Math.PI * 2);
+            ctx.fill();
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createMottoTexture(text, subtext) {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 192;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#7f1d1d';
+            ctx.fillRect(0, 0, 512, 192);
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 10;
+            ctx.strokeRect(8, 8, 496, 176);
+
+            ctx.fillStyle = '#fef08a';
+            ctx.font = '900 84px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 256, 82);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 24px "Noto Sans TC", sans-serif';
+            ctx.fillText(subtext, 256, 150);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createChalkboardTexture() {
+            const c = document.createElement('canvas');
+            c.width = 1024; c.height = 512;
+            const ctx = c.getContext('2d');
+            // 深軍綠黑板底色
+            ctx.fillStyle = '#182b20';
+            ctx.fillRect(0, 0, 1024, 512);
+            // 粉筆灰痕跡
+            ctx.fillStyle = 'rgba(255,255,255,0.03)';
+            for (let i = 0; i < 40; i++) {
+                ctx.fillRect(Math.random() * 1024, Math.random() * 512, 80, 15);
+            }
+            // 標題
+            ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(24, 24, 976, 464);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 34px "Noto Sans TC", sans-serif';
+            ctx.fillText('【陸軍聯合兵種協同作戰・武器諸元課程】', 48, 75);
+
+            ctx.strokeStyle = '#a3e635';
+            ctx.beginPath(); ctx.moveTo(48, 95); ctx.lineTo(960, 95); ctx.stroke();
+
+            // 繪製彈道拋物線示意圖
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(70, 420);
+            ctx.quadraticCurveTo(320, 140, 560, 420);
+            ctx.stroke();
+
+            // 標註文字
+            ctx.fillStyle = '#fde047';
+            ctx.font = 'bold 22px "Noto Sans TC", sans-serif';
+            ctx.fillText('▲ 雷霆2000 火箭彈道軌跡 (射程 15~45km)', 130, 220);
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '20px "Noto Sans TC", sans-serif';
+            ctx.fillText('1. CM-11 勇虎戰車：105mm 主砲直射火力壓制', 600, 155);
+            ctx.fillText('2. T91 戰鬥步槍：5.56mm 單兵精準射擊與清槍要領', 600, 205);
+            ctx.fillText('3. 雷霆2000 多管火箭：遠程面目標火力覆蓋', 600, 255);
+            ctx.fillText('4. 紅隼反裝甲火箭：城鎮與灘岸近距離反裝甲', 600, 305);
+
+            ctx.fillStyle = '#86efac';
+            ctx.font = 'bold 22px "Noto Sans TC", sans-serif';
+            ctx.fillText('※ 互動提示：直接點擊教室中各武器教具可測試運轉！', 600, 385);
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        function initDynamicDisplays() {
+            // 1. 大型電子戰術顯示器 (即時雷達與彈道計算)
+            tacticalScreenCanvas = document.createElement('canvas');
+            tacticalScreenCanvas.width = 512;
+            tacticalScreenCanvas.height = 320;
+            tacticalScreenCtx = tacticalScreenCanvas.getContext('2d');
+            tacticalScreenTexture = new THREE.CanvasTexture(tacticalScreenCanvas);
+
+            // 2. 講台與牆面多組發光儀表板
+            radarGaugeCanvas = document.createElement('canvas');
+            radarGaugeCanvas.width = 512;
+            radarGaugeCanvas.height = 256;
+            radarGaugeCtx = radarGaugeCanvas.getContext('2d');
+            radarGaugeTexture = new THREE.CanvasTexture(radarGaugeCanvas);
+        }
+
+        function updateDynamicDisplays(time) {
+            radarSweepAngle = (time * 1.8) % (Math.PI * 2);
+
+            // 更新大型電子戰術顯示器
+            const ctx = tacticalScreenCtx;
+            ctx.fillStyle = '#04120c';
+            ctx.fillRect(0, 0, 512, 320);
+
+            // 網格線
+            ctx.strokeStyle = 'rgba(34, 197, 94, 0.22)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < 512; x += 32) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 320); ctx.stroke();
+            }
+            for (let y = 0; y < 320; y += 32) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+            }
+
+            // 左側圓形雷達掃描
+            const rcx = 145, rcy = 170, rr = 105;
+            ctx.strokeStyle = '#22c55e';
+            ctx.lineWidth = 2;
+            [35, 70, 105].forEach(r => {
+                ctx.beginPath(); ctx.arc(rcx, rcy, r, 0, Math.PI * 2); ctx.stroke();
+            });
+            // 十字準星
+            ctx.beginPath();
+            ctx.moveTo(rcx - rr, rcy); ctx.lineTo(rcx + rr, rcy);
+            ctx.moveTo(rcx, rcy - rr); ctx.lineTo(rcx, rcy + rr);
+            ctx.stroke();
+
+            // 雷達掃描扇形光束
+            ctx.fillStyle = 'rgba(74, 222, 128, 0.28)';
+            ctx.beginPath();
+            ctx.moveTo(rcx, rcy);
+            ctx.arc(rcx, rcy, rr, radarSweepAngle - 0.35, radarSweepAngle);
+            ctx.closePath();
+            ctx.fill();
+
+            // 目標光點閃爍
+            const blink = Math.sin(time * 6) > 0;
+            if (blink) {
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath(); ctx.arc(rcx + 48, rcy - 42, 5, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath(); ctx.arc(rcx - 55, rcy + 30, 4, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // 右側戰術數據儀表
+            ctx.fillStyle = '#4ade80';
+            ctx.font = 'bold 18px monospace';
+            ctx.fillText('TACTICAL FIRE CONTROL', 275, 42);
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = '14px monospace';
+            ctx.fillText(`AZIMUTH : ${((turretGroup ? THREE.MathUtils.radToDeg(turretGroup.rotation.y) : 0) % 360 + 360).toFixed(1)}°`, 275, 80);
+            ctx.fillText(`ELEV    : +${(12 + Math.sin(time) * 3).toFixed(1)}°`, 275, 108);
+            ctx.fillText(`WIND    : 04.2 KT NE`, 275, 136);
+            ctx.fillText(`SYS     : ${isAnimating ? 'ACTIVE' : 'STANDBY'}`, 275, 164);
+
+            // 動態波形條
+            ctx.fillStyle = '#22c55e';
+            for (let i = 0; i < 10; i++) {
+                const h = 15 + Math.abs(Math.sin(time * 4 + i)) * 55;
+                ctx.fillRect(278 + i * 20, 275 - h, 14, h);
+            }
+            tacticalScreenTexture.needsUpdate = true;
+
+            // 更新多組發光儀表板 (油壓表、射控指標)
+            const gctx = radarGaugeCtx;
+            gctx.fillStyle = '#090d16';
+            gctx.fillRect(0, 0, 512, 256);
+
+            // 繪製三個指針式儀表
+            const gauges = [
+                { x: 90, label: 'HYDRAULIC', val: 0.72 + Math.sin(time * 2) * 0.08, color: '#38bdf8' },
+                { x: 256, label: 'FIRE CTRL', val: 0.85 + Math.cos(time * 3) * 0.05, color: '#4ade80' },
+                { x: 422, label: 'POWER', val: 0.91 + Math.sin(time * 1.5) * 0.03, color: '#facc15' }
+            ];
+            gauges.forEach(g => {
+                gctx.strokeStyle = g.color;
+                gctx.lineWidth = 4;
+                gctx.beginPath();
+                gctx.arc(g.x, 125, 62, Math.PI * 0.75, Math.PI * 2.25);
+                gctx.stroke();
+
+                // 指針
+                const ang = Math.PI * 0.75 + g.val * Math.PI * 1.5;
+                gctx.strokeStyle = '#ef4444';
+                gctx.lineWidth = 3;
+                gctx.beginPath();
+                gctx.moveTo(g.x, 125);
+                gctx.lineTo(g.x + Math.cos(ang) * 50, 125 + Math.sin(ang) * 50);
+                gctx.stroke();
+
+                gctx.fillStyle = '#e2e8f0';
+                gctx.font = 'bold 14px monospace';
+                gctx.textAlign = 'center';
+                gctx.fillText(g.label, g.x, 215);
+            });
+            radarGaugeTexture.needsUpdate = true;
+        }
+
+        /**
+         * ============================================================================
+         * 4. Three.js 3D 場景、建築、人物與國軍武器幾何建構
+         * ============================================================================
+         */
+        let scene, camera, renderer;
+        let isAnimating = true;
+        let clock = new THREE.Clock();
+
+        // 互動可點擊物件陣列
+        const interactiveObjects = [];
+
+        // 武器可動部件參考
+        let turretGroup, mainGunGroup, muzzleFlashMesh;
+        let gunRecoilOffset = 0;
+        let manualTurretSpin = false;
+
+        let t91Group, t91BoltMesh, t91MagMesh;
+        let t91Disassembled = false;
+        let t91AnimProgress = 0;
+
+        let rt2000PodGroup;
+        let rt2000TargetElevation = 0.42; // 弧度
+
+        let kestrelGroup, kestrelSightMesh;
+        let kestrelSightOpen = true;
+
+        // 人物可動部件參考
+        let instructorGroup, instructorRightArm, instructorHead;
+        const studentHeads = [];
+
+        // 相機軌道控制狀態 (支援桌面拖曳/滾輪 + 手機單指旋轉/雙指縮放)
+        const cameraControl = {
+            target: new THREE.Vector3(0, 1.4, -0.5),
+            currentTarget: new THREE.Vector3(0, 1.4, -0.5),
+            spherical: new THREE.Spherical(9.2, Math.PI / 2.35, 0.28),
+            targetSpherical: new THREE.Spherical(9.2, Math.PI / 2.35, 0.28),
+            isDragging: false,
+            prevMouse: { x: 0, y: 0 },
+            prevPinchDist: 0,
+            movedDistance: 0
+        };
+
+        const CAMERA_PRESETS = {
+            overview: {
+                target: new THREE.Vector3(0, 1.4, -0.5),
+                radius: 9.2,
+                phi: Math.PI / 2.35,
+                theta: 0.28
+            },
+            instructor: {
+                target: new THREE.Vector3(-2.6, 1.65, -3.4),
+                radius: 2.8,
+                phi: Math.PI / 2.15,
+                theta: 0.35
+            },
+            cm11: {
+                target: new THREE.Vector3(0, 1.15, -0.6),
+                radius: 3.1,
+                phi: Math.PI / 2.4,
+                theta: 0.55
+            },
+            t91: {
+                target: new THREE.Vector3(-2.7, 1.18, -0.4),
+                radius: 2.1,
+                phi: Math.PI / 2.2,
+                theta: 0.65
+            },
+            rt2000: {
+                target: new THREE.Vector3(2.7, 1.25, -0.5),
+                radius: 2.7,
+                phi: Math.PI / 2.3,
+                theta: -0.55
+            },
+            kestrel: {
+                target: new THREE.Vector3(2.3, 1.18, 1.6),
+                radius: 2.1,
+                phi: Math.PI / 2.2,
+                theta: -0.6
+            }
+        };
+
+        function initThreeScene() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x111812);
+            scene.fog = new THREE.FogExp2(0x111812, 0.028);
+
+            camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 60);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            container.appendChild(renderer.domElement);
+
+            initDynamicDisplays();
+            setupLighting();
+            buildClassroomEnvironment();
+            buildInstructorAndStudents();
+            buildCM11Tank();
+            buildT91Rifle();
+            buildRT2000Launcher();
+            buildKestrelRocket();
+            setupInputControls(renderer.domElement);
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function setupLighting() {
+            // 環境基礎柔光
+            const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x2b3628, 0.65);
+            scene.add(hemiLight);
+
+            // 教室天花板日光燈管陣列光源
+            const lightPositions = [
+                [-2.5, 4.1, -2.5], [2.5, 4.1, -2.5],
+                [-2.5, 4.1, 1.5],  [2.5, 4.1, 1.5]
+            ];
+
+            lightPositions.forEach((pos, idx) => {
+                // 發光燈管幾何體
+                const tubeGeo = new THREE.BoxGeometry(1.8, 0.08, 0.25);
+                const tubeMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+                const tube = new THREE.Mesh(tubeGeo, tubeMat);
+                tube.position.set(pos[0], pos[1], pos[2]);
+                scene.add(tube);
+
+                // 燈罩
+                const housing = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.9, 0.06, 0.34),
+                    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 })
+                );
+                housing.position.set(pos[0], pos[1] + 0.05, pos[2]);
+                scene.add(housing);
+
+                if (idx < 2) {
+                    const ptLight = new THREE.PointLight(0xf1f5f9, 0.75, 14);
+                    ptLight.position.set(pos[0], pos[1] - 0.2, pos[2]);
+                    scene.add(ptLight);
+                }
+            });
+
+            // 中央展示區重點聚光燈 (產生立體陰影)
+            const spotLight = new THREE.SpotLight(0xfffbeb, 1.35);
+            spotLight.position.set(0, 4.3, 1.2);
+            spotLight.target.position.set(0, 0.8, -0.6);
+            spotLight.angle = Math.PI / 3.2;
+            spotLight.penumbra = 0.45;
+            spotLight.castShadow = true;
+            spotLight.shadow.mapSize.width = 1024;
+            spotLight.shadow.mapSize.height = 1024;
+            scene.add(spotLight);
+            scene.add(spotLight.target);
+
+            // 右側窗戶自然天光透入
+            const winLight = new THREE.DirectionalLight(0xbae6fd, 0.55);
+            winLight.position.set(6, 3.2, 0);
+            scene.add(winLight);
+        }
+
+        function buildClassroomEnvironment() {
+            const roomGroup = new THREE.Group();
+
+            // 1. 防滑軍用地板
+            const floorGeo = new THREE.PlaneGeometry(11, 11);
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0x2a332d,
+                roughness: 0.72,
+                metalness: 0.15
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            roomGroup.add(floor);
+
+            // 地板警戒黃黑邊線 (中央教具展示區)
+            const zoneBorder = new THREE.Mesh(
+                new THREE.RingGeometry(1.75, 1.85, 32),
+                new THREE.MeshBasicMaterial({ color: 0xeab308, side: THREE.DoubleSide })
+            );
+            zoneBorder.rotation.x = -Math.PI / 2;
+            zoneBorder.position.set(0, 0.005, -0.6);
+            roomGroup.add(zoneBorder);
+
+            // 2. 天花板與水泥牆面
+            const ceiling = new THREE.Mesh(
+                new THREE.PlaneGeometry(11, 11),
+                new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9 })
+            );
+            ceiling.rotation.x = Math.PI / 2;
+            ceiling.position.y = 4.25;
+            roomGroup.add(ceiling);
+
+            const upperWallMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.85 });
+            const lowerWallMat = new THREE.MeshStandardMaterial({ color: 0x3b4d38, roughness: 0.65 }); // 國軍經典軍綠護牆板
+
+            // 前牆 (黑板與國旗牆)
+            const frontUpper = new THREE.Mesh(new THREE.BoxGeometry(11, 3.05, 0.2), upperWallMat);
+            frontUpper.position.set(0, 2.725, -5.2);
+            frontUpper.receiveShadow = true;
+            roomGroup.add(frontUpper);
+
+            const frontLower = new THREE.Mesh(new THREE.BoxGeometry(11, 1.2, 0.24), lowerWallMat);
+            frontLower.position.set(0, 0.6, -5.18);
+            roomGroup.add(frontLower);
+
+            // 左牆
+            const leftUpper = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.05, 11), upperWallMat);
+            leftUpper.position.set(-5.4, 2.725, 0);
+            roomGroup.add(leftUpper);
+            const leftLower = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.2, 11), lowerWallMat);
+            leftLower.position.set(-5.38, 0.6, 0);
+            roomGroup.add(leftLower);
+
+            // 右牆 (附透光軍營窗戶)
+            const rightUpper = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.05, 11), upperWallMat);
+            rightUpper.position.set(5.4, 2.725, 0);
+            roomGroup.add(rightUpper);
+            const rightLower = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.2, 11), lowerWallMat);
+            rightLower.position.set(5.38, 0.6, 0);
+            roomGroup.add(rightLower);
+
+            // 右牆兩扇透光窗戶
+            [-2.0, 1.5].forEach(wz => {
+                const winFrame = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.28, 1.6, 2.1),
+                    new THREE.MeshStandardMaterial({ color: 0x1e293b })
+                );
+                winFrame.position.set(5.35, 2.35, wz);
+                roomGroup.add(winFrame);
+
+                const winGlass = new THREE.Mesh(
+                    new THREE.PlaneGeometry(1.95, 1.45),
+                    new THREE.MeshBasicMaterial({ color: 0xbae6fd })
+                );
+                winGlass.rotation.y = -Math.PI / 2;
+                winGlass.position.set(5.2, 2.35, wz);
+                roomGroup.add(winGlass);
+            });
+
+            // 後牆
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(11, 4.25, 0.2), upperWallMat);
+            backWall.position.set(0, 2.125, 5.4);
+            roomGroup.add(backWall);
+
+            // 3. 前牆設施：大型戰術黑板
+            const boardFrame = new THREE.Mesh(
+                new THREE.BoxGeometry(4.4, 2.0, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 })
+            );
+            boardFrame.position.set(0, 2.35, -5.06);
+            roomGroup.add(boardFrame);
+
+            const boardSurface = new THREE.Mesh(
+                new THREE.PlaneGeometry(4.2, 1.82),
+                new THREE.MeshStandardMaterial({ map: createChalkboardTexture(), roughness: 0.7 })
+            );
+            boardSurface.position.set(0, 2.35, -5.01);
+            roomGroup.add(boardSurface);
+
+            // 中華民國國旗 (黑板上方)
+            const flagMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.05, 0.7),
+                new THREE.MeshStandardMaterial({ map: createFlagTexture(), roughness: 0.5 })
+            );
+            flagMesh.position.set(0, 3.78, -5.06);
+            roomGroup.add(flagMesh);
+
+            // 國軍精神標語牌：「忠誠」與「精實戰力」
+            const mottoLeft = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.35, 0.5),
+                new THREE.MeshStandardMaterial({ map: createMottoTexture('忠 誠', '中華民國陸軍軍風') })
+            );
+            mottoLeft.position.set(-1.55, 3.78, -5.06);
+            roomGroup.add(mottoLeft);
+
+            const mottoRight = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.35, 0.5),
+                new THREE.MeshStandardMaterial({ map: createMottoTexture('精 實', '勤訓精練・守護家園') })
+            );
+            mottoRight.position.set(1.55, 3.78, -5.06);
+            roomGroup.add(mottoRight);
+
+            // 4. 大型互動電子戰術顯示器 (黑板右側)
+            const tvFrame = new THREE.Mesh(
+                new THREE.BoxGeometry(2.1, 1.38, 0.1),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.3 })
+            );
+            tvFrame.position.set(3.45, 2.45, -5.04);
+            roomGroup.add(tvFrame);
+
+            const tvScreen = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.94, 1.22),
+                new THREE.MeshBasicMaterial({ map: tacticalScreenTexture })
+            );
+            tvScreen.position.set(3.45, 2.45, -4.98);
+            roomGroup.add(tvScreen);
+
+            // 5. 多組發光儀表板 (黑板左側壁掛控制台)
+            const gaugePanel = new THREE.Mesh(
+                new THREE.BoxGeometry(1.9, 1.1, 0.12),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 })
+            );
+            gaugePanel.position.set(-3.45, 2.45, -5.04);
+            roomGroup.add(gaugePanel);
+
+            const gaugeScreen = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.76, 0.96),
+                new THREE.MeshBasicMaterial({ map: radarGaugeTexture })
+            );
+            gaugeScreen.position.set(-3.45, 2.45, -4.97);
+            roomGroup.add(gaugeScreen);
+
+            // 6. 教官講台與內嵌發光儀表
+            const podium = new THREE.Mesh(
+                new THREE.BoxGeometry(1.25, 1.05, 0.75),
+                new THREE.MeshStandardMaterial({ color: 0x3f4e3c, roughness: 0.6, metalness: 0.2 })
+            );
+            podium.position.set(-2.0, 0.525, -3.5);
+            podium.castShadow = true;
+            podium.receiveShadow = true;
+            roomGroup.add(podium);
+
+            const podiumDash = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.85, 0.35),
+                new THREE.MeshBasicMaterial({ map: radarGaugeTexture })
+            );
+            podiumDash.position.set(-2.0, 1.06, -3.45);
+            podiumDash.rotation.x = -Math.PI / 3;
+            roomGroup.add(podiumDash);
+
+            // 7. 學員課桌椅 (教室後方兩排)
+            const deskMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.6 });
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.7 });
+            [-2.2, 2.2].forEach(dx => {
+                [2.8, 4.1].forEach(dz => {
+                    const desk = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 0.65), woodMat);
+                    desk.position.set(dx, 0.75, dz);
+                    desk.castShadow = true;
+                    roomGroup.add(desk);
+
+                    // 桌腳
+                    [-0.75, 0.75].forEach(lx => {
+                        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.75, 0.55), deskMat);
+                        leg.position.set(dx + lx, 0.375, dz);
+                        roomGroup.add(leg);
+                    });
+                });
+            });
+
+            scene.add(roomGroup);
+        }
+
+        /**
+         * 建立國軍數位迷彩材質紋理
+         */
+        function createCamoTexture() {
+            const c = document.createElement('canvas');
+            c.width = 128; c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#4a5d3f';
+            ctx.fillRect(0, 0, 128, 128);
+            const colors = ['#2d3a27', '#6b7c59', '#3b3328', '#849470'];
+            for (let i = 0; i < 90; i++) {
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fillRect(
+                    Math.floor(Math.random() * 16) * 8,
+                    Math.floor(Math.random() * 16) * 8,
+                    16, 8
+                );
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function buildInstructorAndStudents() {
+            const camoMat = new THREE.MeshStandardMaterial({ map: createCamoTexture(), roughness: 0.75 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0ac69, roughness: 0.6 });
+            const bootMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.5 });
+
+            // 1. 國軍教官 3D 人物模型 (站在講台旁)
+            instructorGroup = new THREE.Group();
+            instructorGroup.position.set(-2.75, 0, -3.45);
+            instructorGroup.rotation.y = 0.38;
+
+            // 雙腿與軍靴
+            [-0.12, 0.12].forEach(lx => {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.85, 12), camoMat);
+                leg.position.set(lx, 0.45, 0);
+                leg.castShadow = true;
+                instructorGroup.add(leg);
+
+                const boot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.24), bootMat);
+                boot.position.set(lx, 0.07, 0.04);
+                instructorGroup.add(boot);
+            });
+
+            // 軀幹 (數位迷彩軍服 + S腰帶)
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.18, 0.68, 14), camoMat);
+            torso.position.set(0, 1.18, 0);
+            torso.castShadow = true;
+            instructorGroup.add(torso);
+
+            const belt = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.195, 0.195, 0.07, 14),
+                new THREE.MeshStandardMaterial({ color: 0x1e291e })
+            );
+            belt.position.set(0, 0.9, 0);
+            instructorGroup.add(belt);
+
+            // 頭部與國軍小帽
+            instructorHead = new THREE.Group();
+            instructorHead.position.set(0, 1.66, 0);
+            const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), skinMat);
+            headMesh.castShadow = true;
+            instructorHead.add(headMesh);
+
+            // 眼睛
+            [-0.05, 0.05].forEach(ex => {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), bootMat);
+                eye.position.set(ex, 0.02, 0.125);
+                instructorHead.add(eye);
+            });
+
+            // 數位迷彩軍帽
+            const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.15, 0.1, 16), camoMat);
+            capCrown.position.set(0, 0.1, 0);
+            instructorHead.add(capCrown);
+
+            const capVisor = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 16, 1, false, -Math.PI/3, Math.PI*2/3), camoMat);
+            capVisor.position.set(0, 0.06, 0.08);
+            instructorHead.add(capVisor);
+
+            instructorGroup.add(instructorHead);
+
+            // 左手臂 (自然下垂)
+            const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.58, 10), camoMat);
+            leftArm.position.set(0.26, 1.2, 0);
+            leftArm.rotation.z = -0.12;
+            instructorGroup.add(leftArm);
+
+            // 右手臂 (可動指揮手臂 + 指揮棒)
+            instructorRightArm = new THREE.Group();
+            instructorRightArm.position.set(-0.26, 1.44, 0);
+            const rArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.56, 10), camoMat);
+            rArmMesh.position.set(0, -0.24, 0.12);
+            rArmMesh.rotation.x = -0.65;
+            instructorRightArm.add(rArmMesh);
+
+            // 教官指揮棒
+            const pointerStick = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.008, 0.012, 0.65, 8),
+                new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.7 })
+            );
+            pointerStick.position.set(0, -0.45, 0.42);
+            pointerStick.rotation.x = -1.1;
+            instructorRightArm.add(pointerStick);
+
+            instructorGroup.add(instructorRightArm);
+
+            // 註冊教官可點擊碰撞盒
+            const instructorHitbox = new THREE.Mesh(
+                new THREE.BoxGeometry(0.7, 1.9, 0.7),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            instructorHitbox.position.set(0, 0.95, 0);
+            instructorHitbox.userData = { interactType: 'instructor' };
+            instructorGroup.add(instructorHitbox);
+            interactiveObjects.push(instructorHitbox);
+
+            scene.add(instructorGroup);
+
+            // 2. 學員 3D 人物模型 (坐在課桌椅上聽講)
+            const studentPositions = [
+                [-2.6, 3.25], [-1.8, 3.25],
+                [1.8, 3.25],  [2.6, 3.25]
+            ];
+            studentPositions.forEach(pos => {
+                const stGroup = new THREE.Group();
+                stGroup.position.set(pos[0], 0, pos[1]);
+                stGroup.rotation.y = Math.PI; // 面向前方黑板與武器
+
+                // 椅子
+                const chair = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.42), bootMat);
+                chair.position.set(0, 0.225, 0);
+                stGroup.add(chair);
+
+                // 坐姿軀幹
+                const stTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.58, 12), camoMat);
+                stTorso.position.set(0, 0.74, 0);
+                stTorso.castShadow = true;
+                stGroup.add(stTorso);
+
+                // 學員頭部 (會隨時間微微轉動專注聽講)
+                const stHead = new THREE.Group();
+                stHead.position.set(0, 1.15, 0);
+                const hMesh = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 14), skinMat);
+                stHead.add(hMesh);
+                const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.135, 0.08, 14), camoMat);
+                cap.position.set(0, 0.08, 0);
+                stHead.add(cap);
+
+                stGroup.add(stHead);
+                studentHeads.push(stHead);
+                scene.add(stGroup);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 5. 四款中華民國陸軍武器 3D 精密幾何與可動機構
+         * ============================================================================
+         */
+        // 輔助函式：建立展示台基座
+        function createPedestal(x, z, width, height, depth, labelColor) {
+            const pedGroup = new THREE.Group();
+            pedGroup.position.set(x, 0, z);
+
+            const base = new THREE.Mesh(
+                new THREE.BoxGeometry(width, height, depth),
+                new THREE.MeshStandardMaterial({ color: 0x1f2922, roughness: 0.5, metalness: 0.4 })
+            );
+            base.position.y = height / 2;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            pedGroup.add(base);
+
+            const trim = new THREE.Mesh(
+                new THREE.BoxGeometry(width + 0.04, 0.04, depth + 0.04),
+                new THREE.MeshStandardMaterial({ color: labelColor, emissive: labelColor, emissiveIntensity: 0.25 })
+            );
+            trim.position.y = height;
+            pedGroup.add(trim);
+
+            scene.add(pedGroup);
+            return pedGroup;
+        }
+
+        // 武器 1：CM-11 勇虎式主力戰車 (中央展示台)
+        function buildCM11Tank() {
+            createPedestal(0, -0.6, 2.3, 0.55, 2.9, 0x65a30d);
+
+            const tankRoot = new THREE.Group();
+            tankRoot.position.set(0, 0.57, -0.6);
+
+            const armorMat = new THREE.MeshStandardMaterial({
+                map: createCamoTexture(),
+                roughness: 0.55,
+                metalness: 0.35
+            });
+            const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x1e2420, roughness: 0.4, metalness: 0.7 });
+            const trackMat = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.85 });
+
+            // 履帶與路輪組 (左右兩側)
+            [-0.62, 0.62].forEach(sideX => {
+                const trackBelt = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 2.15), trackMat);
+                trackBelt.position.set(sideX, 0.14, 0);
+                trackBelt.castShadow = true;
+                tankRoot.add(trackBelt);
+
+                // 側裙裝甲
+                const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 2.1), armorMat);
+                skirt.position.set(sideX + (sideX > 0 ? 0.13 : -0.13), 0.22, 0);
+                tankRoot.add(skirt);
+
+                // 6對路輪
+                for (let i = 0; i < 6; i++) {
+                    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 14), darkSteelMat);
+                    wheel.rotation.z = Math.PI / 2;
+                    wheel.position.set(sideX, 0.12, -0.85 + i * 0.34);
+                    tankRoot.add(wheel);
+                }
+            });
+
+            // 戰車車體主裝甲
+            const hull = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.28, 2.1), armorMat);
+            hull.position.set(0, 0.26, 0);
+            hull.castShadow = true;
+            tankRoot.add(hull);
+
+            // 車首傾斜裝甲
+            const glacis = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.18, 0.45), armorMat);
+            glacis.position.set(0, 0.28, 1.05);
+            glacis.rotation.x = 0.45;
+            tankRoot.add(glacis);
+
+            // 可 360 度旋轉砲塔群組
+            turretGroup = new THREE.Group();
+            turretGroup.position.set(0, 0.42, -0.05);
+
+            const turretBody = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 0.32, 8), armorMat);
+            turretBody.position.y = 0.16;
+            turretBody.castShadow = true;
+            turretGroup.add(turretBody);
+
+            // 砲塔尾艙置物籃
+            const bustle = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 0.45), armorMat);
+            bustle.position.set(0, 0.18, -0.52);
+            turretGroup.add(bustle);
+
+            // 車長指揮塔與 .50 重機槍
+            const cupola = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.12, 12), armorMat);
+            cupola.position.set(-0.22, 0.36, -0.1);
+            turretGroup.add(cupola);
+
+            const mgBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.48, 8), darkSteelMat);
+            mgBarrel.rotation.x = Math.PI / 2;
+            mgBarrel.position.set(-0.22, 0.44, 0.18);
+            turretGroup.add(mgBarrel);
+
+            // 煙幕彈發射器 (左右各一組)
+            [-0.5, 0.5].forEach(sx => {
+                const smokeLauncher = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.16), darkSteelMat);
+                smokeLauncher.position.set(sx, 0.2, 0.25);
+                turretGroup.add(smokeLauncher);
+            });
+
+            // 105mm M68A1 主砲群組 (具備後座力與俯仰)
+            mainGunGroup = new THREE.Group();
+            mainGunGroup.position.set(0, 0.18, 0.48);
+
+            const mantlet = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.22), darkSteelMat);
+            mainGunGroup.add(mantlet);
+
+            const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.046, 1.45, 16), armorMat);
+            barrel.rotation.x = Math.PI / 2;
+            barrel.position.set(0, 0, 0.72);
+            barrel.castShadow = true;
+            mainGunGroup.add(barrel);
+
+            // 排煙器 (Bore Evacuator)
+            const evacuator = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.26, 16), armorMat);
+            evacuator.rotation.x = Math.PI / 2;
+            evacuator.position.set(0, 0, 0.85);
+            mainGunGroup.add(evacuator);
+
+            // 砲口閃光特效球
+            muzzleFlashMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.24, 12, 12),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0 })
+            );
+            muzzleFlashMesh.scale.set(1, 1, 2.2);
+            muzzleFlashMesh.position.set(0, 0, 1.55);
+            mainGunGroup.add(muzzleFlashMesh);
+
+            turretGroup.add(mainGunGroup);
+            tankRoot.add(turretGroup);
+
+            // 互動點擊碰撞盒
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(1.6, 1.1, 2.4),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitBox.position.y = 0.5;
+            hitBox.userData = { interactType: 'cm11' };
+            tankRoot.add(hitBox);
+            interactiveObjects.push(hitBox);
+
+            scene.add(tankRoot);
+        }
+
+        // 武器 2：T91 5.56公釐戰鬥步槍 (左側展示台)
+        function buildT91Rifle() {
+            createPedestal(-2.7, -0.4, 1.5, 0.85, 0.9, 0x0284c7);
+
+            t91Group = new THREE.Group();
+            t91Group.position.set(-2.7, 1.15, -0.4);
+            t91Group.rotation.y = 0.25;
+
+            const polymerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.2 });
+            const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.8 });
+
+            // 槍架支撐座
+            [-0.32, 0.32].forEach(sx => {
+                const stand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28, 0.25), metalMat);
+                stand.position.set(sx, -0.15, 0);
+                t91Group.add(stand);
+            });
+
+            // 機匣 (Upper & Lower Receiver)
+            const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.11, 0.065), metalMat);
+            receiver.castShadow = true;
+            t91Group.add(receiver);
+
+            // 提把與光學瞄準鏡
+            const handle = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.045, 0.045), metalMat);
+            handle.position.set(-0.02, 0.075, 0);
+            t91Group.add(handle);
+
+            const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.22, 12), polymerMat);
+            scope.rotation.z = Math.PI / 2;
+            scope.position.set(-0.02, 0.115, 0);
+            t91Group.add(scope);
+
+            // 三段式伸縮槍托
+            const stockTube = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.28, 10), metalMat);
+            stockTube.rotation.z = Math.PI / 2;
+            stockTube.position.set(-0.34, 0.02, 0);
+            t91Group.add(stockTube);
+
+            const buttStock = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.05), polymerMat);
+            buttStock.position.set(-0.42, -0.01, 0);
+            t91Group.add(buttStock);
+
+            // 握把
+            const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.05), polymerMat);
+            grip.position.set(-0.14, -0.1, 0);
+            grip.rotation.z = -0.25;
+            t91Group.add(grip);
+
+            // 戰術護木與槍管、防火帽
+            const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.075), polymerMat);
+            handguard.position.set(0.36, 0.01, 0);
+            t91Group.add(handguard);
+
+            const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.34, 10), metalMat);
+            barrel.rotation.z = Math.PI / 2;
+            barrel.position.set(0.65, 0.015, 0);
+            t91Group.add(barrel);
+
+            // 可動部件 1：槍機拉柄 (Bolt Carrier)
+            t91BoltMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.075), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9 }));
+            t91BoltMesh.position.set(0.02, 0.02, 0);
+            t91Group.add(t91BoltMesh);
+
+            // 可動部件 2：30發弧形彈匣 (可卸除檢視)
+            t91MagMesh = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.22, 0.052), polymerMat);
+            t91MagMesh.position.set(0.08, -0.14, 0);
+            t91MagMesh.rotation.z = 0.18;
+            t91Group.add(t91MagMesh);
+
+            // 點擊碰撞盒
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(1.4, 0.6, 0.5),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitBox.userData = { interactType: 't91' };
+            t91Group.add(hitBox);
+            interactiveObjects.push(hitBox);
+
+            scene.add(t91Group);
+        }
+
+        // 武器 3：雷霆 2000 多管火箭系統 (右側展示台)
+        function buildRT2000Launcher() {
+            createPedestal(2.7, -0.5, 1.8, 0.65, 2.2, 0xe11d48);
+
+            const rtRoot = new THREE.Group();
+            rtRoot.position.set(2.7, 0.67, -0.5);
+            rtRoot.rotation.y = -0.35;
+
+            const camoMat = new THREE.MeshStandardMaterial({ map: createCamoTexture(), roughness: 0.6 });
+            const chassisMat = new THREE.MeshStandardMaterial({ color: 0x262e26, roughness: 0.5, metalness: 0.5 });
+
+            // 載重車底盤與車頭
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.18, 1.85), chassisMat);
+            chassis.position.set(0, 0.22, 0);
+            rtRoot.add(chassis);
+
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.48, 0.55), camoMat);
+            cab.position.set(0, 0.48, 0.62);
+            cab.castShadow = true;
+            rtRoot.add(cab);
+
+            // 8x8 輪胎組
+            [-0.44, 0.44].forEach(wx => {
+                [-0.65, -0.25, 0.25, 0.65].forEach(wz => {
+                    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.14, 14), chassisMat);
+                    tire.rotation.z = Math.PI / 2;
+                    tire.position.set(wx, 0.16, wz);
+                    rtRoot.add(tire);
+                });
+            });
+
+            // 可調整仰角之雙聯裝火箭發射箱模組
+            rt2000PodGroup = new THREE.Group();
+            rt2000PodGroup.position.set(0, 0.38, -0.35);
+            rt2000PodGroup.rotation.x = rt2000TargetElevation;
+
+            [-0.22, 0.22].forEach(px => {
+                const pod = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 1.15), camoMat);
+                pod.position.set(px, 0.18, 0);
+                pod.castShadow = true;
+                rt2000PodGroup.add(pod);
+
+                // 發射管口陣列 (3x3 視覺管口)
+                for (let r = -1; r <= 1; r++) {
+                    for (let c = -1; c <= 1; c++) {
+                        const tube = new THREE.Mesh(
+                            new THREE.CylinderGeometry(0.032, 0.032, 0.04, 10),
+                            new THREE.MeshBasicMaterial({ color: 0xef4444 })
+                        );
+                        tube.rotation.x = Math.PI / 2;
+                        tube.position.set(px + c * 0.1, 0.18 + r * 0.09, -0.58);
+                        rt2000PodGroup.add(tube);
+                    }
+                }
+            });
+
+            rtRoot.add(rt2000PodGroup);
+
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(1.3, 1.2, 2.0),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitBox.position.y = 0.55;
+            hitBox.userData = { interactType: 'rt2000' };
+            rtRoot.add(hitBox);
+            interactiveObjects.push(hitBox);
+
+            scene.add(rtRoot);
+        }
+
+        // 武器 4：紅隼反裝甲火箭彈 (右前方展示台)
+        function buildKestrelRocket() {
+            createPedestal(2.3, 1.6, 1.4, 0.85, 0.85, 0xd97706);
+
+            kestrelGroup = new THREE.Group();
+            kestrelGroup.position.set(2.3, 1.12, 1.6);
+            kestrelGroup.rotation.y = -0.5;
+
+            const tubeMat = new THREE.MeshStandardMaterial({ color: 0x3f4e36, roughness: 0.65 });
+            const rubberMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
+
+            // 主發射筒
+            const mainTube = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 1.05, 16), tubeMat);
+            mainTube.rotation.z = Math.PI / 2;
+            mainTube.castShadow = true;
+            kestrelGroup.add(mainTube);
+
+            // 前後防震橡膠護套
+            [-0.5, 0.5].forEach(bx => {
+                const bumper = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.1, 16), rubberMat);
+                bumper.rotation.z = Math.PI / 2;
+                bumper.position.set(bx, 0, 0);
+                kestrelGroup.add(bumper);
+            });
+
+            // 握把與肩靠
+            const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.05), rubberMat);
+            grip.position.set(0.12, -0.11, 0);
+            kestrelGroup.add(grip);
+
+            // 可折疊光學瞄準具
+            kestrelSightMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 0.09, 0.06),
+                new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7 })
+            );
+            kestrelSightMesh.position.set(0.05, 0.1, 0.04);
+            kestrelGroup.add(kestrelSightMesh);
+
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(1.3, 0.5, 0.5),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitBox.userData = { interactType: 'kestrel' };
+            kestrelGroup.add(hitBox);
+            interactiveObjects.push(hitBox);
+
+            scene.add(kestrelGroup);
+        }
+
+        /**
+         * ============================================================================
+         * 6. 互動控制：滑鼠拖曳/滾輪 + 手機單指旋轉/雙指縮放 + 射線點擊檢測
+         * ============================================================================
+         */
+        const raycaster = new THREE.Raycaster();
+        const pointerNDC = new THREE.Vector2();
+
+        function setupInputControls(domElement) {
+            // 滑鼠按下
+            domElement.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                cameraControl.isDragging = true;
+                cameraControl.prevMouse = { x: e.clientX, y: e.clientY };
+                cameraControl.movedDistance = 0;
+            });
+
+            // 滑鼠移動旋轉
+            window.addEventListener('mousemove', (e) => {
+                if (!cameraControl.isDragging) return;
+                const dx = e.clientX - cameraControl.prevMouse.x;
+                const dy = e.clientY - cameraControl.prevMouse.y;
+                cameraControl.movedDistance += Math.hypot(dx, dy);
+
+                cameraControl.targetSpherical.theta -= dx * 0.0065;
+                cameraControl.targetSpherical.phi = THREE.MathUtils.clamp(
+                    cameraControl.targetSpherical.phi - dy * 0.0065,
+                    0.35,
+                    Math.PI / 2.05
+                );
+                cameraControl.prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            // 滑鼠放開 (若移動距離極小則判定為點擊 3D 物件)
+            window.addEventListener('mouseup', (e) => {
+                if (cameraControl.isDragging && cameraControl.movedDistance < 6) {
+                    handleSceneTap(e.clientX, e.clientY);
+                }
+                cameraControl.isDragging = false;
+            });
+
+            // 桌面滾輪縮放
+            domElement.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                cameraControl.targetSpherical.radius = THREE.MathUtils.clamp(
+                    cameraControl.targetSpherical.radius + e.deltaY * 0.004,
+                    1.6,
+                    11.5
+                );
+            }, { passive: false });
+
+            // 手機觸控支援：單指旋轉、雙指縮放
+            domElement.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    cameraControl.isDragging = true;
+                    cameraControl.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                    cameraControl.movedDistance = 0;
+                } else if (e.touches.length === 2) {
+                    cameraControl.isDragging = false;
+                    cameraControl.prevPinchDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                }
+            }, { passive: false });
+
+            domElement.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (e.touches.length === 1 && cameraControl.isDragging) {
+                    const dx = e.touches[0].clientX - cameraControl.prevMouse.x;
+                    const dy = e.touches[0].clientY - cameraControl.prevMouse.y;
+                    cameraControl.movedDistance += Math.hypot(dx, dy);
+
+                    cameraControl.targetSpherical.theta -= dx * 0.008;
+                    cameraControl.targetSpherical.phi = THREE.MathUtils.clamp(
+                        cameraControl.targetSpherical.phi - dy * 0.008,
+                        0.35,
+                        Math.PI / 2.05
+                    );
+                    cameraControl.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    const dist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    const delta = cameraControl.prevPinchDist - dist;
+                    cameraControl.targetSpherical.radius = THREE.MathUtils.clamp(
+                        cameraControl.targetSpherical.radius + delta * 0.015,
+                        1.6,
+                        11.5
+                    );
+                    cameraControl.prevPinchDist = dist;
+                }
+            }, { passive: false });
+
+            domElement.addEventListener('touchend', (e) => {
+                if (cameraControl.isDragging && cameraControl.movedDistance < 10 && e.changedTouches.length > 0) {
+                    handleSceneTap(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+                }
+                cameraControl.isDragging = false;
+            });
+        }
+
+        function handleSceneTap(clientX, clientY) {
+            pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+            pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointerNDC, camera);
+
+            const hits = raycaster.intersectObjects(interactiveObjects, false);
+            if (hits.length > 0) {
+                const type = hits[0].object.userData.interactType;
+                if (type === 'instructor') {
+                    focusCamera('instructor');
+                    cycleInstructorSpeech();
+                } else if (type) {
+                    focusCamera(type);
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. 鏡頭切換、教官語音導覽與武器專屬互動動作
+         * ============================================================================
+         */
+        const INSTRUCTOR_SPEECHES = [
+            "各位學員好！歡迎來到陸軍武器戰術教室。您可以拖曳旋轉視角、滾輪或雙指縮放，直接點擊各展示台武器進行互動操作！",
+            "請看中央展示台的「CM-11 勇虎式戰車」，配備 105mm 線膛砲與熱影像射控系統，點擊戰車即可啟動砲塔旋轉與模擬主砲射擊！",
+            "左側展示台是國軍單兵制式「T91 戰鬥步槍」，採用短衝程活塞傳動，點擊可演示拉槍機上膛與彈匣卸除結合動作。",
+            "右側則是中科院研發的「雷霆 2000 多管火箭」，模組化彈箱能在 1 分鐘內完成全彈齊射，提供強大的反登陸火力支援！"
+        ];
+        let speechIndex = 0;
+
+        function cycleInstructorSpeech() {
+            speechIndex = (speechIndex + 1) % INSTRUCTOR_SPEECHES.length;
+            document.getElementById('instructor-text').textContent = INSTRUCTOR_SPEECHES[speechIndex];
+            playSound('instructor');
+        }
+
+        const WEAPON_UI_DATA = {
+            cm11: {
+                tag: "ARMORED VEHICLE / 裝甲主力",
+                title: "CM-11 勇虎式主力戰車",
+                desc: "結合 M60A3 車體與 M48A5 砲塔，整合數位彈道計算機與 105mm M68A1 主砲，具備全天候精準打擊能力。",
+                speech: "CM-11 勇虎戰車具備行進間穩定射擊能力，試著按下「模擬主砲射擊」感受 105mm 戰車砲的震撼後座力！",
+                buttons: `
+                    <button onclick="actionCM11Fire()" class="tactical-btn rounded-xl py-2 px-3 text-xs font-bold text-amber-300 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-fire"></i> 模擬主砲射擊
+                    </button>
+                    <button onclick="actionCM11Turret()" class="tactical-btn rounded-xl py-2 px-3 text-xs font-bold text-lime-300 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-rotate"></i> 砲塔快速迴旋
+                    </button>
+                `
+            },
+            t91: {
+                tag: "INFANTRY RIFLE / 單兵武器",
+                title: "T91 5.56公釐戰鬥步槍",
+                desc: "國造主力單兵步槍，短衝程活塞結構可靠耐用，配備戰術軌道與三段伸縮托，適合台灣多變地形作戰。",
+                speech: "T91 步槍拆解結合迅速，您可以切換「大部分解檢視」觀察槍機與彈匣構造，或測試單發清脆射擊！",
+                buttons: `
+                    <button onclick="actionT91ToggleDisassemble()" class="tactical-btn rounded-xl py-2 px-3 text-xs font-bold text-sky-300 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-screwdriver-wrench"></i> 拆解 / 結合切換
+                    </button>
+                    <button onclick="actionT91Fire()" class="tactical-btn rounded-xl py-2 px-3 text-xs font-bold text-amber-300 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-crosshairs"></i> 單發試射音效
+                    </button>
+                `
+            },
+            rt2000: {
+                tag: "ARTILLERY MLRS / 遠程火力",
+                title: "雷霆 2000 多管火箭系統",
+                desc: "中科院自主研發多管火箭，可掛載 MK15、MK30、MK45 彈箱，具備全自動定位定向與快速接戰能力。",
+                speech: "雷霆 2000 透過液壓系統快速調整發射仰角，針對敵軍登陸船團實施大面積火力壓制！",
+                buttons: `
+                    <button onclick="actionRT2000Elevate()" class="tactical-btn rounded-xl py-2 px-3 text-xs font-bold text-rose-300 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-angles-up"></i> 調整發射仰角
+                    </button>
+                    <button onclick="actionRT2000Launch()" class="tactical-btn rounded-xl py-2 px-3 text-xs font-bold text-amber-300 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-jet-fighter-up"></i> 模擬火箭點火
+                    </button>
+                `
+            },
+            kestrel: {
+                tag: "ANTI-ARMOR / 反裝甲武器",
+                title: "紅隼反裝甲火箭彈",
+                desc: "輕量化單兵肩射反裝甲武器，有效射程逾 400 公尺，具高穿甲力與攻堅能力，操作簡便快速。",
+                speech: "紅隼火箭筒平時瞄準具折疊收納，接戰時展開光學瞄準具即可迅速鎖定裝甲目標！",
+                buttons: `
+                    <button onclick="actionKestrelSight()" class="tactical-btn rounded-xl py-2 px-3 text-xs font-bold text-orange-300 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-eye"></i> 收折 / 展開瞄具
+                    </button>
+                    <button onclick="actionKestrelFire()" class="tactical-btn rounded-xl py-2 px-3 text-xs font-bold text-amber-300 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-burst"></i> 模擬擊發測試
+                    </button>
+                `
+            }
+        };
+
+        function focusCamera(presetKey) {
+            const preset = CAMERA_PRESETS[presetKey];
+            if (!preset) return;
+
+            playSound('ui');
+            cameraControl.target.copy(preset.target);
+            cameraControl.targetSpherical.radius = preset.radius;
+            cameraControl.targetSpherical.phi = preset.phi;
+            cameraControl.targetSpherical.theta = preset.theta;
+
+            // 更新底部按鈕 Active 樣式
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+            const activeBtn = document.getElementById('cam-' + presetKey);
+            if (activeBtn) activeBtn.classList.add('active');
+
+            // 顯示或隱藏武器互動卡片
+            const card = document.getElementById('weapon-action-card');
+            if (WEAPON_UI_DATA[presetKey]) {
+                const info = WEAPON_UI_DATA[presetKey];
+                document.getElementById('w-card-tag').textContent = info.tag;
+                document.getElementById('w-card-title').textContent = info.title;
+                document.getElementById('w-card-desc').textContent = info.desc;
+                document.getElementById('w-card-buttons').innerHTML = info.buttons;
+                document.getElementById('instructor-text').textContent = info.speech;
+                card.classList.remove('hidden');
+            } else {
+                card.classList.add('hidden');
+            }
+        }
+
+        // 各武器專屬互動函式
+        function actionCM11Fire() {
+            playSound('cannon');
+            gunRecoilOffset = 0.24;
+            if (muzzleFlashMesh) muzzleFlashMesh.material.opacity = 0.95;
+        }
+
+        function actionCM11Turret() {
+            playSound('hydraulic');
+            manualTurretSpin = !manualTurretSpin;
+        }
+
+        function actionT91ToggleDisassemble() {
+            t91Disassembled = !t91Disassembled;
+            playSound('bolt');
+        }
+
+        function actionT91Fire() {
+            playSound('rifle');
+            t91AnimProgress = 1.0;
+        }
+
+        function actionRT2000Elevate() {
+            playSound('hydraulic');
+            rt2000TargetElevation = (rt2000TargetElevation > 0.5) ? 0.22 : 0.68;
+        }
+
+        function actionRT2000Launch() {
+            playSound('rocket');
+        }
+
+        function actionKestrelSight() {
+            kestrelSightOpen = !kestrelSightOpen;
+            playSound('bolt');
+        }
+
+        function actionKestrelFire() {
+            playSound('cannon');
+        }
+
+        function toggleAnimation() {
+            isAnimating = !isAnimating;
+            const btn = document.getElementById('btn-animate');
+            const icon = document.getElementById('icon-animate');
+            const text = document.getElementById('text-animate');
+            playSound('ui');
+
+            if (isAnimating) {
+                btn.classList.add('active');
+                icon.classList.add('fa-spin');
+                text.textContent = '運轉中';
+            } else {
+                btn.classList.remove('active');
+                icon.classList.remove('fa-spin');
+                text.textContent = '已暫停';
+            }
+        }
+
+        function openEncyclopedia() {
+            playSound('ui');
+            document.getElementById('encyclopedia-modal').classList.remove('hidden');
+        }
+
+        function closeEncyclopedia() {
+            playSound('ui');
+            document.getElementById('encyclopedia-modal').classList.add('hidden');
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        /**
+         * ============================================================================
+         * 8. 主動畫渲染迴圈 (人物律動、武器運轉、鏡頭平滑插值)
+         * ============================================================================
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = clock.getDelta();
+            const elapsed = clock.getElapsedTime();
+
+            // 1. 更新動態戰術顯示器與發光儀表板
+            updateDynamicDisplays(elapsed);
+
+            // 2. 鏡頭平滑軌道插值
+            cameraControl.currentTarget.lerp(cameraControl.target, 0.08);
+            cameraControl.spherical.radius += (cameraControl.targetSpherical.radius - cameraControl.spherical.radius) * 0.08;
+            cameraControl.spherical.phi += (cameraControl.targetSpherical.phi - cameraControl.spherical.phi) * 0.08;
+            cameraControl.spherical.theta += (cameraControl.targetSpherical.theta - cameraControl.spherical.theta) * 0.08;
+
+            const offset = new THREE.Vector3().setFromSpherical(cameraControl.spherical);
+            camera.position.copy(cameraControl.currentTarget).add(offset);
+            camera.lookAt(cameraControl.currentTarget);
+
+            // 3. 人物自然呼吸與教學動作
+            if (instructorGroup) {
+                instructorGroup.position.y = Math.sin(elapsed * 2.2) * 0.012;
+                if (instructorRightArm) {
+                    instructorRightArm.rotation.x = Math.sin(elapsed * 1.8) * 0.16;
+                    instructorRightArm.rotation.z = Math.cos(elapsed * 1.3) * 0.08;
+                }
+                if (instructorHead) {
+                    instructorHead.rotation.y = Math.sin(elapsed * 0.9) * 0.22;
+                }
+            }
+
+            studentHeads.forEach((head, i) => {
+                head.rotation.y = Math.sin(elapsed * 1.1 + i) * 0.18;
+                head.rotation.x = Math.cos(elapsed * 1.5 + i) * 0.05;
+            });
+
+            // 4. 武器動態運轉與互動物理
+            if (turretGroup) {
+                if (isAnimating || manualTurretSpin) {
+                    const speed = manualTurretSpin ? 1.4 : 0.25;
+                    turretGroup.rotation.y += dt * speed;
+                }
+            }
+
+            if (mainGunGroup) {
+                // 主砲俯仰微調
+                if (isAnimating) {
+                    mainGunGroup.rotation.x = -0.05 + Math.sin(elapsed * 1.2) * 0.06;
+                }
+                // 射擊後座力回復
+                if (gunRecoilOffset > 0.001) {
+                    gunRecoilOffset *= 0.85;
+                    mainGunGroup.position.z = 0.48 - gunRecoilOffset;
+                } else {
+                    mainGunGroup.position.z = 0.48;
+                }
+            }
+
+            if (muzzleFlashMesh && muzzleFlashMesh.material.opacity > 0.01) {
+                muzzleFlashMesh.material.opacity *= 0.82;
+            }
+
+            // T91 步槍拆解與槍機運作動畫
+            if (t91BoltMesh && t91MagMesh) {
+                const targetMagY = t91Disassembled ? -0.34 : -0.14;
+                const targetBoltX = t91Disassembled ? -0.12 : (0.02 - t91AnimProgress * 0.12);
+                t91MagMesh.position.y += (targetMagY - t91MagMesh.position.y) * 0.12;
+                t91BoltMesh.position.x += (targetBoltX - t91BoltMesh.position.x) * 0.2;
+                if (t91AnimProgress > 0.01) t91AnimProgress *= 0.8;
+            }
+
+            // 雷霆 2000 發射箱仰角平滑調整
+            if (rt2000PodGroup) {
+                const autoElev = isAnimating ? (rt2000TargetElevation + Math.sin(elapsed * 0.8) * 0.05) : rt2000TargetElevation;
+                rt2000PodGroup.rotation.x += (autoElev - rt2000PodGroup.rotation.x) * 0.06;
+            }
+
+            // 紅隼瞄準具展開/收納旋轉
+            if (kestrelSightMesh) {
+                const targetRotX = kestrelSightOpen ? 0 : Math.PI / 2;
+                kestrelSightMesh.rotation.x += (targetRotX - kestrelSightMesh.rotation.x) * 0.15;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // 確保頁面載入完成後啟動 3D 場景與動畫迴圈
+        window.onload = function () {
+            initThreeScene();
+            animate();
+        };
+    </script>
+</body>
+</html>
